@@ -6,6 +6,7 @@ import {
   TrialBuilder,
   count_down,
   mountTaskApp,
+  preloadPsyflowAudio,
   next_trial_id,
   parsePsyflowConfig,
   reset_trial_counter,
@@ -23,7 +24,8 @@ function buildWaitTrial(
   meta: { trial_id: string; condition: string; trial_index: number },
   blockId: string | null,
   unitLabel: string,
-  stimInputs: Array<Resolvable<StimRef | StimSpec | null>>
+  stimInputs: Array<Resolvable<StimRef | StimSpec | null>>,
+  minWait: number
 ): CompiledTrial {
   const trial = new TrialBuilder({
     trial_id: meta.trial_id,
@@ -31,13 +33,22 @@ function buildWaitTrial(
     trial_index: meta.trial_index,
     condition: meta.condition
   });
-  trial.unit(unitLabel).addStim(...stimInputs).waitAndContinue();
-  return trial.build();
+  trial.unit(unitLabel).addStim(...stimInputs).waitAndContinue({ keys: ["space"], min_wait: minWait });
+  return trial.excludeFromReduced().build();
 }
 
 export async function run(root: HTMLElement): Promise<void> {
   const parsed = parsePsyflowConfig(configText, import.meta.url);
   const settings = TaskSettings.from_dict(parsed.task_config);
+  if (settings.voice_enabled) {
+    const voices = ["general_instruction_voice", "EC_instruction_voice", "EO_instruction_voice", "good_bye_voice"].map(id => {
+      const voice = parsed.stim_config[id];
+      if (voice?.type !== "sound") throw new Error("Missing rest prompt " + id);
+      voice.file = new URL(`./assets/${id}.mp3`, import.meta.url).href;
+      return voice;
+    });
+    await preloadPsyflowAudio(voices);
+  }
   const subInfo = new SubInfo(parsed.subform_config);
   const stimBank = new StimBank(parsed.stim_config);
 
@@ -47,7 +58,7 @@ export async function run(root: HTMLElement): Promise<void> {
     root,
     task_id: "H000010-rest",
     task_name: "Resting-state Task (EC+EO)",
-    task_description: "HTML preview aligned to local psyflow REST task procedure and parameters.",
+    task_description: "Alternating eyes-closed and eyes-open rest.",
     settings,
     subInfo,
     stimBank,
@@ -67,7 +78,7 @@ export async function run(root: HTMLElement): Promise<void> {
           { trial_id: "general_instruction", condition: "instruction", trial_index: -1 },
           null,
           "instruction",
-          generalInstructionInputs
+          generalInstructionInputs, Number(settings.intro_min_wait)
         )
       );
 
@@ -78,7 +89,7 @@ export async function run(root: HTMLElement): Promise<void> {
             seconds: 3,
             block_id: blockId,
             trial_id_prefix: `countdown_${blockId}`
-          })
+          }).map(trial => ({ ...trial, exclude_from_reduced: true }))
         );
 
         const block = new BlockUnit({
@@ -119,7 +130,7 @@ export async function run(root: HTMLElement): Promise<void> {
           },
           null,
           "goodbye",
-          goodbyeInputs
+          goodbyeInputs, Number(settings.goodbye_min_wait)
         )
       );
 

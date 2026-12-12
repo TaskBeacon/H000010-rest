@@ -17,10 +17,16 @@ export function run_trial(
 ): TrialBuilder {
   const { settings, stimBank, block_id, block_idx } = context;
   const condition_id = String(condition);
-  const key_list = ((settings.key_list as string[]) ?? ["space"]).map(String);
+  const instructionDuration = Number(settings.instruction_duration);
   const rest_duration = Number(settings[`${condition_id}_duration`] ?? 0);
   const trigger_map = (settings.triggers ?? {}) as Record<string, unknown>;
 
+  const fields = {
+    condition_id, block_idx, phase: "fixation", subject_id: settings.subject_id,
+    run_mode: settings.preview_mode === "demo" ? "demo" : "human",
+    rest_duration_s: rest_duration, rest_offset_trigger: trigger_map[`${condition_id}_offset`]
+  };
+  Object.entries(fields).forEach(([key,value]) => trial.setTrialState(key,value));
   const instructionUnit = trial.unit("instruction").addStim(stimBank.get(`${condition_id}_instruction`));
   if (settings.voice_enabled) {
     instructionUnit.addStim(stimBank.get(`${condition_id}_instruction_voice`));
@@ -28,8 +34,8 @@ export function run_trial(
   set_trial_context(instructionUnit, {
     trial_id: trial.trial_id,
     phase: "block_instruction",
-    deadline_s: null,
-    valid_keys: [...key_list],
+    deadline_s: instructionDuration,
+    valid_keys: settings.key_list,
     block_id,
     condition_id,
     task_factors: {
@@ -39,7 +45,12 @@ export function run_trial(
     },
     stim_id: `${condition_id}_instruction`
   });
-  instructionUnit.show({ duration: Number(settings.instruction_duration ?? 4) }).to_dict();
+  instructionUnit.captureResponse({
+    keys: settings.key_list, duration: instructionDuration, terminate_on_response: false
+  }).to_dict();
+  trial.finalize((snapshot, _runtime, helpers) => {
+    helpers.setTrialState("instruction_incidental_space", Boolean(snapshot.units.instruction?.response));
+  });
 
   const restUnit = trial.unit("rest").addStim(stimBank.get(`${condition_id}_stim`));
   set_trial_context(restUnit, {
@@ -57,12 +68,7 @@ export function run_trial(
     stim_id: `${condition_id}_stim`
   });
   restUnit
-    .captureResponse({
-      keys: [],
-      duration: rest_duration,
-      timeout_trigger: Number(trigger_map[`${condition_id}_offset`] ?? 0),
-      terminate_on_response: false
-    })
+    .show({ duration: rest_duration, onset_trigger: Number(trigger_map[`${condition_id}_onset`]) })
     .to_dict();
 
   return trial;

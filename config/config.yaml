@@ -43,16 +43,16 @@ window:
     - 1920
     - 1080
   units: deg
-  screen: 0
+  screen: 1
   bg_color: gray
   fullscreen: true
-  fullscreen_lock_escape: true
   monitor_width_cm: 60
   monitor_distance_cm: 72
 
 # === Task ===================================================================
 task:
-  task_name: eeg_rest_preview
+  task_name: eeg_rest
+  save_path: ./outputs/human
   language: Chinese
   voice_name: zh-CN-YunyangNeural
   voice_enabled: true
@@ -66,21 +66,19 @@ task:
     - space
   delta: 0.0
   seed_mode: same_across_sub
-  overall_seed: 2025
-  input_mode: keyboard
-  hide_cursor: true
-  force_quit_enabled: true
-  force_quit_shortcut: ctrl+q
 
 # === Stimuli ================================================================
 stimuli:
   EO_stim:
     type: text
+    height: 0.78
     text: "+"
     color: black
 
   EC_stim:
     type: text
+    font: SimHei
+    height: 0.78
     text: 请闭眼
     color: black
 
@@ -104,7 +102,7 @@ stimuli:
     units: deg
     size:
       - 20
-      - 5
+      - 9
 
   EC_instruction:
     type: textbox
@@ -123,7 +121,7 @@ stimuli:
     units: deg
     size:
       - 20
-      - 5
+      - 9
 
   EO_instruction:
     type: textbox
@@ -142,7 +140,7 @@ stimuli:
     units: deg
     size:
       - 20
-      - 5
+      - 9
 
   good_bye:
     type: textbox
@@ -158,7 +156,7 @@ stimuli:
     units: deg
     size:
       - 20
-      - 5
+      - 9
 
   # Pre-recorded voice prompts.
   general_instruction_voice:
@@ -176,7 +174,9 @@ stimuli:
 
 # === Timing =================================================================
 timing:
-  instruction_duration: 4.0
+  instruction_duration: 12.0
+  intro_min_wait: 12.0
+  goodbye_min_wait: 6.0
   EO_duration: 180
   EC_duration: 180
 
